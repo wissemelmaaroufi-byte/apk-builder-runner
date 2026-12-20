@@ -1,4 +1,5 @@
 name: Runner availability smoke test
+# Harmless push-triggered check to diagnose hosted runner allocation.
 
 on:
   workflow_dispatch:
