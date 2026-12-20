@@ -120,4 +120,4 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
-          python3 private-source/worker/worker.py
+          sudo --preserve-env=APP_URL,WORKER_API_TOKEN,WORK_DIR,MAX_BUILD_COUNT,IDLE_EXIT_SECONDS,POLL_SECONDS,HEARTBEAT_INTERVAL_SECONDS,HEALTH_WARMUP_TIMEOUT_SECONDS,ANDROID_HOME,ANDROID_SDK_ROOT,JAVA_HOME,JAVA_HOME_17_X64,PATH python3 private-source/worker/worker.py
