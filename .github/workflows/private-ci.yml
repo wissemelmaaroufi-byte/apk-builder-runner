@@ -2,6 +2,7 @@ name: Private repository CI
 # Push-triggered only when this workflow itself is updated; manual dispatch is also available.
 # Provider adapter security regression run.
 # Dashboard provider state typecheck retry.
+# Gemini header authentication regression retry.
 
 on:
   workflow_dispatch:
@@ -42,7 +43,6 @@ jobs:
         uses: actions/setup-node@v4
         with:
           node-version: "22"
-          package-manager-cache: false
 
       - name: Set up Python 3.12
         uses: actions/setup-python@v5
