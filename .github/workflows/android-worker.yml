@@ -100,6 +100,23 @@ jobs:
           test -x "$ANDROID_HOME/build-tools/35.0.0/aapt"
           test -x "$ANDROID_HOME/build-tools/35.0.0/apksigner"
 
+      - name: Build APK Builder Compiler app
+        working-directory: private-source/compiler-app
+        run: |
+          set -euo pipefail
+          gradle assembleDebug --no-daemon
+          cd ..
+          zip -r "$GITHUB_WORKSPACE/APK-Builder-Compiler-source.zip" compiler-app -x "compiler-app/.gradle/*" "compiler-app/**/build/*"
+
+      - name: Publish compiler test package
+        uses: actions/upload-artifact@v4
+        with:
+          name: APK-Builder-Compiler-test-package
+          path: |
+            private-source/compiler-app/app/build/outputs/apk/debug/app-debug.apk
+            APK-Builder-Compiler-source.zip
+          retention-days: 14
+
       - name: Install Python dependencies
         run: python3 -m pip install --disable-pip-version-check --break-system-packages cryptography
 
