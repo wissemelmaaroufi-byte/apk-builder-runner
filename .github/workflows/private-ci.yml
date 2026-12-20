@@ -1,6 +1,7 @@
 name: Private repository CI
 # Push-triggered only when this workflow itself is updated; manual dispatch is also available.
 # Provider adapter security regression run.
+# Dashboard provider state typecheck retry.
 
 on:
   workflow_dispatch:
