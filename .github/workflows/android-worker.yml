@@ -1,4 +1,5 @@
 name: Android APK build worker
+# Manual verification trigger for the queued owner project build.
 
 on:
   push:
