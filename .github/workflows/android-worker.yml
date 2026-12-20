@@ -1,6 +1,9 @@
 name: Android APK build worker
 
 on:
+  push:
+    paths:
+      - .github/workflows/android-worker.yml
   workflow_dispatch:
   schedule:
     - cron: "*/5 * * * *"
