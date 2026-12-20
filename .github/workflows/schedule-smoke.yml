@@ -1,0 +1,17 @@
+name: Scheduled runner availability check
+
+on:
+  workflow_dispatch:
+  schedule:
+    - cron: "*/5 * * * *"
+
+permissions:
+  contents: read
+
+jobs:
+  scheduled-smoke:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 2
+    steps:
+      - name: Confirm scheduled trigger
+        run: echo "Scheduled hosted runner trigger is active."
