@@ -1,4 +1,5 @@
 name: Private repository CI
+# Push-triggered only when this workflow itself is updated; manual dispatch is also available.
 
 on:
   workflow_dispatch:
