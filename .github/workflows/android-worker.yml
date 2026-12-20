@@ -19,7 +19,7 @@ jobs:
     env:
       APP_URL: ${{ secrets.APP_URL }}
       WORKER_API_TOKEN: ${{ secrets.WORKER_API_TOKEN }}
-      WORK_DIR: ${{ runner.temp }}/apk-builder-work
+      WORK_DIR: /tmp/apk-builder-work
       MAX_BUILD_COUNT: "1"
       IDLE_EXIT_SECONDS: "60"
       POLL_SECONDS: "5"
