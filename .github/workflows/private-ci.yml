@@ -2,7 +2,7 @@ name: Private repository CI
 # Push-triggered only when this workflow itself is updated; manual dispatch is also available.
 # Provider adapter security regression run.
 # Dashboard provider state typecheck retry.
-# CI always verifies the private main branch.
+# CI verifies the metadata/CSS cleanup branch.
 
 on:
   workflow_dispatch:
@@ -34,7 +34,7 @@ jobs:
         uses: actions/checkout@v4
         with:
           repository: wissemelmaaroufi-byte/APK-BUILDER-AI
-          ref: main
+          ref: fix/next-metadata-and-css-warnings
           token: ${{ secrets.PRIVATE_REPO_TOKEN }}
           path: private-source
           persist-credentials: false
