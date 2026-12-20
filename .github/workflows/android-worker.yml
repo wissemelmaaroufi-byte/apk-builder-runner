@@ -30,13 +30,26 @@ jobs:
           path: private-source
           persist-credentials: false
 
+      - name: Validate required secrets
+        env:
+          APP_URL: ${{ secrets.APP_URL }}
+          WORKER_API_TOKEN: ${{ secrets.WORKER_API_TOKEN }}
+        run: |
+          set -euo pipefail
+          test -n "$APP_URL" || { echo "::error::Missing APP_URL secret"; exit 1; }
+          test -n "$WORKER_API_TOKEN" || { echo "::error::Missing WORKER_API_TOKEN secret"; exit 1; }
+          test "${#WORKER_API_TOKEN}" -ge 32 || { echo "::error::WORKER_API_TOKEN must contain at least 32 characters"; exit 1; }
+
       - name: Install Android build prerequisites
         run: |
+          set -euo pipefail
           sudo apt-get update
           sudo apt-get install -y python3-cryptography util-linux
           sudo useradd --create-home --uid 10001 worker
           sudo useradd --create-home --uid 10002 builder
-          sudo mkdir -p "$RUNNER_TEMP/apk-builder-work"
+          sudo mkdir -p "$RUNNER_TEMP/apk-builder-work" /home/builder/.gradle
+          sudo chown -R 10002:10002 /home/builder
+          sudo chmod 0750 /home/builder
           sudo chown -R "$USER":"$USER" "$RUNNER_TEMP/apk-builder-work"
 
       - name: Set up Java 17
@@ -45,12 +58,20 @@ jobs:
           distribution: temurin
           java-version: "17"
 
+      - name: Set up Gradle 8.9
+        uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: "8.9"
+
       - name: Set up Android SDK
         uses: android-actions/setup-android@v3
 
       - name: Install Android SDK packages
         run: |
+          set -euo pipefail
           sdkmanager "platform-tools" "platforms;android-34" "platforms;android-35" "platforms;android-36" "build-tools;35.0.0" "build-tools;36.0.0"
+          echo "$ANDROID_HOME/build-tools/36.0.0" >> "$GITHUB_PATH"
+          echo "$ANDROID_HOME/build-tools/35.0.0" >> "$GITHUB_PATH"
 
       - name: Run one isolated build-worker session
         env:
@@ -61,10 +82,7 @@ jobs:
           IDLE_EXIT_SECONDS: "60"
           POLL_SECONDS: "5"
           HEARTBEAT_INTERVAL_SECONDS: "15"
-          ANDROID_EMULATOR_ENABLED: "false"
         run: |
-          test -n "$APP_URL"
-          test -n "$WORKER_API_TOKEN"
-          test "${#WORKER_API_TOKEN}" -ge 32
+          set -euo pipefail
           python3 -m py_compile private-source/worker/worker.py
           python3 private-source/worker/worker.py
