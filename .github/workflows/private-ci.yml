@@ -2,7 +2,7 @@ name: Private repository CI
 # Push-triggered only when this workflow itself is updated; manual dispatch is also available.
 # Provider adapter security regression run.
 # Dashboard provider state typecheck retry.
-# CI verifies accurate worker dispatch feedback.
+# CI always verifies the private main branch.
 
 on:
   workflow_dispatch:
