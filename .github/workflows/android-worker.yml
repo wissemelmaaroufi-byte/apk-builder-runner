@@ -1,9 +1,9 @@
-name: Android build worker
+name: Android APK build worker
 
 on:
   workflow_dispatch:
   schedule:
-    - cron: "*/15 * * * *"
+    - cron: "*/5 * * * *"
 
 permissions:
   contents: read
@@ -14,75 +14,91 @@ concurrency:
 
 jobs:
   worker:
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
     timeout-minutes: 350
+    env:
+      APP_URL: ${{ secrets.APP_URL }}
+      WORKER_API_TOKEN: ${{ secrets.WORKER_API_TOKEN }}
+      WORK_DIR: ${{ runner.temp }}/apk-builder-work
+      MAX_BUILD_COUNT: "1"
+      IDLE_EXIT_SECONDS: "60"
+      POLL_SECONDS: "5"
+      HEARTBEAT_INTERVAL_SECONDS: "15"
+      HEALTH_WARMUP_TIMEOUT_SECONDS: "900"
     steps:
-      - name: Checkout public runner
+      - name: Checkout runner workflow
         uses: actions/checkout@v4
         with:
           persist-credentials: false
 
-      - name: Checkout private APK Builder source
+      - name: Validate secrets (without exposing values)
+        shell: bash
+        run: |
+          set -euo pipefail
+          test -n "$APP_URL" || { echo "::error::APP_URL secret missing"; exit 1; }
+          test "$APP_URL" = "https://apk-builder-ai-7div.onrender.com" || { echo "::error::APP_URL secret points to an unexpected service"; exit 1; }
+          test -n "$WORKER_API_TOKEN" || { echo "::error::WORKER_API_TOKEN secret missing"; exit 1; }
+          test "${#WORKER_API_TOKEN}" -ge 32 || { echo "::error::WORKER_API_TOKEN is too short"; exit 1; }
+
+      - name: Checkout private worker source
         uses: actions/checkout@v4
         with:
           repository: wissemelmaaroufi-byte/APK-BUILDER-AI
+          ref: main
           token: ${{ secrets.PRIVATE_REPO_TOKEN }}
           path: private-source
           persist-credentials: false
 
-      - name: Validate required secrets
-        env:
-          APP_URL: ${{ secrets.APP_URL }}
-          WORKER_API_TOKEN: ${{ secrets.WORKER_API_TOKEN }}
+      - name: Validate private source
         run: |
           set -euo pipefail
-          test -n "$APP_URL" || { echo "::error::Missing APP_URL secret"; exit 1; }
-          test -n "$WORKER_API_TOKEN" || { echo "::error::Missing WORKER_API_TOKEN secret"; exit 1; }
-          test "${#WORKER_API_TOKEN}" -ge 32 || { echo "::error::WORKER_API_TOKEN must contain at least 32 characters"; exit 1; }
+          test -s private-source/worker/worker.py
+          python3 -m py_compile private-source/worker/worker.py
 
-      - name: Install Android build prerequisites
-        run: |
-          set -euo pipefail
-          sudo apt-get update
-          sudo apt-get install -y python3-cryptography util-linux
-          sudo useradd --create-home --uid 10001 worker
-          sudo useradd --create-home --uid 10002 builder
-          sudo mkdir -p "$RUNNER_TEMP/apk-builder-work" /home/builder/.gradle
-          sudo chown -R 10002:10002 /home/builder
-          sudo chmod 0750 /home/builder
-          sudo chown -R "$USER":"$USER" "$RUNNER_TEMP/apk-builder-work"
-
-      - name: Set up Java 17
+      - name: Install Java 17
         uses: actions/setup-java@v4
         with:
           distribution: temurin
           java-version: "17"
 
-      - name: Set up Gradle 8.9
+      - name: Install Gradle 8.9
         uses: gradle/actions/setup-gradle@v4
         with:
           gradle-version: "8.9"
 
-      - name: Set up Android SDK
+      - name: Install Android SDK
         uses: android-actions/setup-android@v3
 
       - name: Install Android SDK packages
+        shell: bash
         run: |
           set -euo pipefail
+          yes | sdkmanager --licenses >/dev/null
           sdkmanager "platform-tools" "platforms;android-34" "platforms;android-35" "platforms;android-36" "build-tools;35.0.0" "build-tools;36.0.0"
-          echo "$ANDROID_HOME/build-tools/36.0.0" >> "$GITHUB_PATH"
+          echo "$ANDROID_HOME/platform-tools" >> "$GITHUB_PATH"
           echo "$ANDROID_HOME/build-tools/35.0.0" >> "$GITHUB_PATH"
+          echo "$ANDROID_HOME/build-tools/36.0.0" >> "$GITHUB_PATH"
+          test -x "$ANDROID_HOME/build-tools/35.0.0/aapt"
+          test -x "$ANDROID_HOME/build-tools/35.0.0/apksigner"
 
-      - name: Run one isolated build-worker session
-        env:
-          APP_URL: ${{ secrets.APP_URL }}
-          WORKER_API_TOKEN: ${{ secrets.WORKER_API_TOKEN }}
-          WORK_DIR: ${{ runner.temp }}/apk-builder-work
-          MAX_BUILD_COUNT: "1"
-          IDLE_EXIT_SECONDS: "60"
-          POLL_SECONDS: "5"
-          HEARTBEAT_INTERVAL_SECONDS: "15"
+      - name: Install Python dependencies
+        run: python3 -m pip install --disable-pip-version-check --break-system-packages cryptography
+
+      - name: Prepare isolated Gradle account
+        shell: bash
         run: |
           set -euo pipefail
-          python3 -m py_compile private-source/worker/worker.py
+          command -v setpriv
+          if ! getent passwd 10002 >/dev/null; then
+            sudo useradd --uid 10002 --create-home --shell /usr/sbin/nologin apkbuilder
+          fi
+          sudo mkdir -p /home/builder/.gradle "$WORK_DIR"
+          sudo chown -R 10002:10002 /home/builder
+          sudo chmod 0750 /home/builder
+          sudo chown -R "$USER":"$USER" "$WORK_DIR"
+
+      - name: Start worker and process one queued build
+        shell: bash
+        run: |
+          set -euo pipefail
           python3 private-source/worker/worker.py
