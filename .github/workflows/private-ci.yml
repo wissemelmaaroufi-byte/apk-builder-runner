@@ -1,0 +1,90 @@
+name: Private repository CI
+
+on:
+  workflow_dispatch:
+  push:
+    paths:
+      - .github/workflows/private-ci.yml
+
+permissions:
+  contents: read
+
+jobs:
+  verify-private-source:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 40
+    env:
+      DATABASE_URL: postgresql://ci:ci@127.0.0.1:5432/apkbuilder?schema=public
+      WEB_ACCESS_PASSWORD: ci-owner-password-not-for-production
+      SESSION_SECRET: ci-session-secret-012345678901234567890123456789
+      SIGNING_VAULT_KEY: S0tLS0tLS0tLS0tLS0tLS0tLS0tLS0tLS0tLS0tLS0s=
+      AGENT_API_ENABLED: "false"
+      NEXT_TELEMETRY_DISABLED: "1"
+    steps:
+      - name: Checkout CI launcher
+        uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+
+      - name: Checkout private application source
+        uses: actions/checkout@v4
+        with:
+          repository: wissemelmaaroufi-byte/APK-BUILDER-AI
+          ref: main
+          token: ${{ secrets.PRIVATE_REPO_TOKEN }}
+          path: private-source
+          persist-credentials: false
+
+      - name: Set up Node.js 22
+        uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+          package-manager-cache: false
+
+      - name: Set up Python 3.12
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Install worker crypto dependency
+        run: python -m pip install --disable-pip-version-check cryptography
+
+      - name: Install application dependencies
+        working-directory: private-source
+        run: npm install --no-audit --no-fund
+
+      - name: Prepare isolated Gradle identity for worker tests
+        shell: bash
+        run: |
+          set -euo pipefail
+          command -v setpriv
+          if ! getent passwd 10002 >/dev/null; then
+            sudo useradd --uid 10002 --create-home --shell /usr/sbin/nologin apkbuilder
+          fi
+          sudo mkdir -p /home/builder/.gradle
+          sudo chown -R 10002:10002 /home/builder
+          sudo chmod 0750 /home/builder
+
+      - name: Validate Prisma schema
+        working-directory: private-source
+        run: npx prisma validate
+
+      - name: Generate Prisma client
+        working-directory: private-source
+        run: npm run prisma:generate
+
+      - name: TypeScript checks
+        working-directory: private-source
+        run: npm run typecheck
+
+      - name: Automated tests
+        working-directory: private-source
+        shell: bash
+        run: |
+          set -euo pipefail
+          PYTHON_SITE="$(python -c 'import site; print(site.getsitepackages()[0])')"
+          sudo env "PATH=$PATH" "PYTHONPATH=$PYTHON_SITE" npm test
+
+      - name: Production build
+        working-directory: private-source
+        run: npm run build
