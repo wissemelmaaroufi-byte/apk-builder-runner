@@ -1,4 +1,5 @@
 name: Scheduled runner availability check
+# Diagnostic only; no secrets or private source are accessed.
 
 on:
   workflow_dispatch:
