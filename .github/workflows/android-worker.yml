@@ -7,6 +7,11 @@ on:
     paths:
       - .github/workflows/android-worker.yml
   workflow_dispatch:
+    inputs:
+      build_id:
+        description: "Queued build to process (worker claims the next available build)"
+        required: false
+        type: string
   repository_dispatch:
     types: [apk_build_queued]
   schedule:
