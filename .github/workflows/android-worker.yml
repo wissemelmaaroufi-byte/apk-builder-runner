@@ -28,7 +28,7 @@ jobs:
       WORKER_API_TOKEN: ${{ secrets.WORKER_API_TOKEN }}
       WORK_DIR: /tmp/apk-builder-work
       MAX_BUILD_COUNT: "1"
-      IDLE_EXIT_SECONDS: "240"
+      IDLE_EXIT_SECONDS: "270"
       POLL_SECONDS: "5"
       HEARTBEAT_INTERVAL_SECONDS: "15"
       HEALTH_WARMUP_TIMEOUT_SECONDS: "300"
@@ -74,49 +74,18 @@ jobs:
         with:
           gradle-version: "8.9"
 
-      - name: Use preinstalled Android SDK
+      - name: Validate preinstalled Android SDK
         shell: bash
         run: |
           set -euo pipefail
           ANDROID_HOME="${ANDROID_HOME:-/usr/local/lib/android/sdk}"
-          test -d "$ANDROID_HOME/cmdline-tools"
-          SDKMANAGER="$(find "$ANDROID_HOME/cmdline-tools" -type f -name sdkmanager -print | sort -V | tail -n 1)"
-          test -x "$SDKMANAGER"
-          echo "ANDROID_HOME=$ANDROID_HOME" >> "$GITHUB_ENV"
-          echo "ANDROID_SDK_ROOT=$ANDROID_HOME" >> "$GITHUB_ENV"
-          echo "$(dirname "$SDKMANAGER")" >> "$GITHUB_PATH"
-          echo "$ANDROID_HOME/platform-tools" >> "$GITHUB_PATH"
-          echo "$ANDROID_HOME/build-tools/35.0.0" >> "$GITHUB_PATH"
-          echo "$ANDROID_HOME/build-tools/36.0.0" >> "$GITHUB_PATH"
-          "$SDKMANAGER" --version
-
-      - name: Install Android SDK packages
-        shell: bash
-        run: |
-          set -euo pipefail
-          set +o pipefail
-          yes | sdkmanager --licenses >/dev/null
-          set -o pipefail
-          sdkmanager "platform-tools" "platforms;android-34" "platforms;android-35" "platforms;android-36" "build-tools;35.0.0" "build-tools;36.0.0"
-          echo "$ANDROID_HOME/platform-tools" >> "$GITHUB_PATH"
-          echo "$ANDROID_HOME/build-tools/35.0.0" >> "$GITHUB_PATH"
-          echo "$ANDROID_HOME/build-tools/36.0.0" >> "$GITHUB_PATH"
+          test -d "$ANDROID_HOME/platform-tools"
           test -x "$ANDROID_HOME/build-tools/35.0.0/aapt"
           test -x "$ANDROID_HOME/build-tools/35.0.0/apksigner"
-
-      - name: Build APK Builder Compiler app
-        working-directory: private-source/compiler-app
-        run: |
-          set -euo pipefail
-          gradle assembleDebug --no-daemon
-
-      - name: Publish compiler test package
-        uses: actions/upload-artifact@v4
-        with:
-          name: APK-Builder-Compiler-test-package
-          path: |
-            private-source/compiler-app/app/build/outputs/apk/debug/app-debug.apk
-          retention-days: 14
+          echo "ANDROID_HOME=$ANDROID_HOME" >> "$GITHUB_ENV"
+          echo "ANDROID_SDK_ROOT=$ANDROID_HOME" >> "$GITHUB_ENV"
+          echo "$ANDROID_HOME/platform-tools" >> "$GITHUB_PATH"
+          echo "$ANDROID_HOME/build-tools/35.0.0" >> "$GITHUB_PATH"
 
       - name: Install Python dependencies
         run: python3 -m pip install --disable-pip-version-check --break-system-packages cryptography
@@ -134,7 +103,7 @@ jobs:
           sudo chmod 0750 /home/builder
           sudo chown -R "$USER":"$USER" "$WORK_DIR"
 
-      - name: Start worker and process one queued build
+      - name: Start worker and process queued build immediately
         shell: bash
         run: |
           set -euo pipefail
