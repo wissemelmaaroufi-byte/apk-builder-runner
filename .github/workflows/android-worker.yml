@@ -7,6 +7,8 @@ on:
     paths:
       - .github/workflows/android-worker.yml
   workflow_dispatch:
+  repository_dispatch:
+    types: [apk_build_queued]
   schedule:
     - cron: "*/5 * * * *"
 
