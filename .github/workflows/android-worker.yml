@@ -1,6 +1,6 @@
 name: Android APK build worker
 run-name: Android worker and Compiler app build
-# Immediate queue recovery trigger; scheduled polling remains as fallback. Dispatch pulse 2026-12-28T01:03Z.
+# Immediate queue recovery trigger; scheduled polling remains as fallback. Dispatch pulse for queued build cmy6nhua00004cf01hju5aig9. Dispatch pulse 2026-12-28T01:03Z.
 
 on:
   push:
