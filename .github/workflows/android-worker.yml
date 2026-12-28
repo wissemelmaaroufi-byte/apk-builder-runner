@@ -1,6 +1,6 @@
 name: Android APK build worker
 run-name: Android worker and Compiler app build
-# Manual verification trigger for the queued owner project build.
+# Immediate queue recovery trigger; scheduled polling remains as fallback.
 
 on:
   push:
